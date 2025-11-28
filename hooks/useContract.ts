@@ -1,54 +1,20 @@
+// hooks/useContract.ts
 "use client"
 
 import { useState, useEffect } from "react"
 import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi"
-import { parseEther, formatEther } from "viem"
 import { contractABI, contractAddress } from "@/lib/contract"
 
-export interface WillData {
-  recipient: string
-  amount: string
-  claimed: boolean
-}
-
-export interface ContractData {
-  contractBalance: string
-  myWillsCount: number
-  wills: WillData[]
-}
-
-export interface ContractState {
-  isLoading: boolean
-  isPending: boolean
-  isConfirming: boolean
-  isConfirmed: boolean
-  hash: `0x${string}` | undefined
-  error: Error | null
-}
-
-export interface ContractActions {
-  createWill: (recipient: string, amount: string) => Promise<void>
-  claimWill: (owner: string, index: number) => Promise<void>
-}
-
-export const useWillContract = () => {
+export const useContractUpdates = () => {
   const { address } = useAccount()
-  const [isLoading, setIsLoading] = useState(false)
-  const [wills, setWills] = useState<WillData[]>([])
 
-  const { data: contractBalance, refetch: refetchBalance } = useReadContract({
+  const [message, setMessage] = useState("")
+  const [updateCount, setUpdateCount] = useState(0)
+
+  const { data: countData, refetch: refetchCount } = useReadContract({
     address: contractAddress,
     abi: contractABI,
-    functionName: "getContractBalance",
-  })
-
-  const { data: myWillsCount, refetch: refetchWillsCount } = useReadContract({
-    address: contractAddress,
-    abi: contractABI,
-    functionName: "getMyWillsCount",
-    query: {
-      enabled: !!address,
-    },
+    functionName: "getUpdateCount",
   })
 
   const { writeContractAsync, data: hash, error, isPending } = useWriteContract()
@@ -58,74 +24,46 @@ export const useWillContract = () => {
   })
 
   useEffect(() => {
-    if (isConfirmed) {
-      refetchBalance()
-      refetchWillsCount()
-    }
-  }, [isConfirmed, refetchBalance, refetchWillsCount])
+    if (countData) setUpdateCount(Number(countData))
+  }, [countData])
 
-  const createWill = async (recipient: string, amount: string) => {
-    if (!recipient || !amount) return
+  useEffect(() => {
+    if (isConfirmed) refetchCount()
+  }, [isConfirmed, refetchCount])
+
+  const addUpdate = async (msg: string) => {
+    if (!msg) return
 
     try {
-      setIsLoading(true)
       await writeContractAsync({
         address: contractAddress,
         abi: contractABI,
-        functionName: "createWill",
-        args: [recipient as `0x${string}`],
-        value: parseEther(amount),
+        functionName: "addUpdate",
+        args: [msg],
       })
+      setMessage("")
     } catch (err) {
-      console.error("Error creating will:", err)
+      console.error(err)
       throw err
-    } finally {
-      setIsLoading(false)
     }
-  }
-
-  const claimWill = async (owner: string, index: number) => {
-    if (!owner && !address) return
-
-    try {
-      setIsLoading(true)
-      await writeContractAsync({
-        address: contractAddress,
-        abi: contractABI,
-        functionName: "claimWill",
-        args: [(owner || address) as `0x${string}` , BigInt(index)],
-      })
-    } catch (err) {
-      console.error("Error claiming will:", err)
-      throw err
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const data: ContractData = {
-    contractBalance: contractBalance ? formatEther(contractBalance as bigint) : "0",
-    myWillsCount: myWillsCount ? Number(myWillsCount as bigint) : 0,
-    wills,
-  }
-
-  const actions: ContractActions = {
-    createWill,
-    claimWill,
-  }
-
-  const state: ContractState = {
-    isLoading: isLoading || isPending || isConfirming,
-    isPending,
-    isConfirming,
-    isConfirmed,
-    hash,
-    error,
   }
 
   return {
-    data,
-    actions,
-    state,
+    data: {
+      updateCount,
+      message,
+    },
+    actions: {
+      setMessage,
+      addUpdate,
+    },
+    state: {
+      isLoading: isPending || isConfirming,
+      isPending,
+      isConfirming,
+      isConfirmed,
+      hash,
+      error,
+    },
   }
 }
