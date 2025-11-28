@@ -7,6 +7,7 @@
 
 📍 **Explorer Link:**  
 https://coston2-explorer.flare.network/address/0x394d26423E9D17f77f343fb82a7D9D962f1DeA04
+<img width="952" height="506" alt="image" src="https://github.com/user-attachments/assets/9a0cf5f3-765f-40a4-b0cd-2acab073c458" />
 
 ---
 
